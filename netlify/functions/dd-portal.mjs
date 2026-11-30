@@ -72,9 +72,26 @@ async function onBehalfOf(co) {
   const recs = await listAll(T.invites, `{Invite code}='${via}'`).catch(() => []);
   return recs[0] ? (recs[0].fields["On behalf of"] || "").trim() : "";
 }
-async function findCompany(code) {
+// Company lookups are cached for a few minutes in each warm function instance, so a client
+// working through the pack does not cost an Airtable call per save. Unknown codes are cached
+// too, so repeated requests with a wrong or revoked code do not reach Airtable.
+const CO_TTL = 5 * 60 * 1000, MISS_TTL = 10 * 60 * 1000;
+const coCache = new Map(), missCache = new Map();
+async function findCompany(code, fresh = false) {
+  const now = Date.now();
+  const hit = coCache.get(code);
+  if (!fresh && hit && now - hit.t < CO_TTL) return hit.rec;
+  const miss = missCache.get(code);
+  if (miss && now - miss < MISS_TTL) return null;
   const recs = await listAll(T.companies, `{Portal code}='${code}'`);
-  return recs[0] || null;
+  const rec = recs[0] || null;
+  if (rec) { coCache.set(code, { rec, t: now }); missCache.delete(code); }
+  else { coCache.delete(code); if (missCache.size > 500) missCache.clear(); missCache.set(code, now); }
+  return rec;
+}
+function cacheCompanyFields(code, fields) {
+  const hit = coCache.get(code);
+  if (hit) hit.rec = { ...hit.rec, fields: { ...hit.rec.fields, ...fields } };
 }
 async function upsert(table, records) {
   const out = [];
@@ -131,7 +148,7 @@ export default async (req) => {
       }
       const code = new URL(req.url).searchParams.get("c");
       if (!validCode(code)) return json(404, { error: "Not found" });
-      const co = await findCompany(code);
+      const co = await findCompany(code, true);
       if (!co) return json(404, { error: "Not found" });
       const f = co.fields;
       let [reqRows, ansRows] = await Promise.all([listAll(T.requests, `{Company code}='${code}'`), listAll(T.responses, `{Company code}='${code}'`)]);
@@ -209,11 +226,19 @@ export default async (req) => {
         for (const [k, v] of Object.entries(body.respondent)) if (RESP_KEYS.has(k) && RESP_FIELDS[k]) coFields[RESP_FIELDS[k]] = clip(v, 2000);
       }
       if (reqRecs.length || ansRecs.length) {
-        const [allReq, allAns] = await Promise.all([listAll(T.requests, `{Company code}='${code}'`), listAll(T.responses, `{Company code}='${code}'`)]);
-        coFields["Progress"] = Math.round(progress(allReq, allAns) * 1000) / 1000;
+        // Progress comes from the page, which applies the same completion rules as progress() below.
+        // It is only a display figure, so it is not worth re-reading every row from Airtable on each save.
+        const pg = Number(body.progress);
+        if (Number.isFinite(pg) && pg >= 0 && pg <= 1) {
+          const rounded = Math.round(pg * 100) / 100;
+          if (rounded !== Math.round((Number(co.fields["Progress"]) || 0) * 100) / 100) coFields["Progress"] = rounded;
+        }
         if (!co.fields["Status"] || co.fields["Status"] === "Invited") coFields["Status"] = "In progress";
       }
-      if (Object.keys(coFields).length) await at(encodeURIComponent(T.companies) + "/" + co.id, { method: "PATCH", body: JSON.stringify({ typecast: true, fields: coFields }) });
+      if (Object.keys(coFields).length) {
+        await at(encodeURIComponent(T.companies) + "/" + co.id, { method: "PATCH", body: JSON.stringify({ typecast: true, fields: coFields }) });
+        cacheCompanyFields(code, coFields);
+      }
       return json(200, { ok: true });
     }
 
@@ -251,7 +276,9 @@ export default async (req) => {
     if (body.action === "submit") {
       const name = clip(body.name, 200).trim(), role = clip(body.role, 200).trim();
       if (!name || !role) return json(400, { error: "Name and role are required" });
-      await at(encodeURIComponent(T.companies) + "/" + co.id, { method: "PATCH", body: JSON.stringify({ typecast: true, fields: { "Attested by": name, "Attested role": role, "Attested at": new Date().toISOString(), "Status": "Submitted" } }) });
+      const attested = { "Attested by": name, "Attested role": role, "Attested at": new Date().toISOString(), "Status": "Submitted" };
+      await at(encodeURIComponent(T.companies) + "/" + co.id, { method: "PATCH", body: JSON.stringify({ typecast: true, fields: attested }) });
+      cacheCompanyFields(code, attested);
       return json(200, { ok: true });
     }
     return json(400, { error: "Unknown action" });

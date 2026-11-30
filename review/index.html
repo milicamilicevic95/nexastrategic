@@ -159,7 +159,7 @@ const OK_EXT = ["pdf","doc","docx","xls","xlsx","csv","ppt","pptx","txt","rtf","
 const ACCEPT = OK_EXT.map(e=>"."+e).join(",");
 const okType = n=>OK_EXT.includes(String(n||"").split(".").pop().toLowerCase());
 const TYPE_MSG = "This file type can't be uploaded. Use PDF, Word, Excel, PowerPoint, CSV, text, email or image files, or share a link in the note.";
-const S = {code:null, demo:false, company:null, respondent:{}, req:{}, ans:{}, fu:[], view:"start", submitted:false, pending:new Map(), timer:null, saving:false};
+const S = {code:null, demo:false, company:null, respondent:{}, req:{}, ans:{}, fu:[], view:"start", submitted:false, pending:new Map(), timer:null, saving:false, last:new Map(), fails:0};
 const $ = s=>document.querySelector(s);
 const esc = v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const SECS = PACK.sections;
@@ -178,23 +178,29 @@ function overall(){ let d=0,t=0; SECS.forEach(s=>{const c=secCounts(s); d+=c.don
 
 /* ----- saving ----- */
 function setSave(state,text){ const el=$("#save"); el.className="save "+state; el.querySelector("span").textContent=text; }
-function queue(kind,key,data){ S.pending.set(kind+"|"+key,{kind,key,data}); clearTimeout(S.timer); setSave("busy","Unsaved changes"); S.timer=setTimeout(flush,1200); }
+/* Saves wait for a 3-second pause in typing, send only items that differ from what was last saved, and back off on failure. */
+function queue(kind,key,data){ S.pending.set(kind+"|"+key,{kind,key,data}); clearTimeout(S.timer); setSave("busy","Unsaved changes"); S.timer=setTimeout(flush,3000); }
 async function flush(){
   if(S.saving){ clearTimeout(S.timer); S.timer=setTimeout(flush,800); return; }
   if(!S.pending.size) return;
-  const batch=[...S.pending.values()]; S.pending.clear();
+  const batch=[...S.pending.values()].filter(b=>b.kind==="resp"||S.last.get(b.kind+"|"+b.key)!==JSON.stringify(b.data)); S.pending.clear();
+  if(!batch.length){ setSave("ok","All changes saved"); return; }
   if(S.demo){ setSave("ok","Not saved"); return; }
-  const body={action:"save",code:S.code,requests:[],answers:[],followups:[],respondent:null};
+  const o=overall(); const body={action:"save",code:S.code,requests:[],answers:[],followups:[],respondent:null,progress:o.t?o.d/o.t:0};
   batch.forEach(b=>{ if(b.kind==="req") body.requests.push({no:b.key,...b.data}); else if(b.kind==="ans") body.answers.push({no:b.key,...b.data}); else if(b.kind==="fu") body.followups.push({id:b.key,...b.data}); else body.respondent=S.respondent; });
   S.saving=true; setSave("busy","Saving");
   try{
     const r=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
     if(!r.ok) throw new Error((await r.json().catch(()=>({}))).error||"Save failed");
-    setSave("ok","All changes saved");
-  }catch(e){ batch.forEach(b=>{ if(!S.pending.has(b.kind+"|"+b.key)) S.pending.set(b.kind+"|"+b.key,b); }); setSave("err","Not saved. Retrying"); clearTimeout(S.timer); S.timer=setTimeout(flush,6000); }
+    batch.forEach(b=>S.last.set(b.kind+"|"+b.key,JSON.stringify(b.data))); S.fails=0;
+    setSave(S.pending.size?"busy":"ok",S.pending.size?"Unsaved changes":"All changes saved");
+  }catch(e){ batch.forEach(b=>{ if(!S.pending.has(b.kind+"|"+b.key)) S.pending.set(b.kind+"|"+b.key,b); }); S.fails++; clearTimeout(S.timer);
+    if(S.fails>=6){ setSave("err","Not saved. Check your connection and refresh the page"); }
+    else { setSave("err","Not saved. Retrying"); S.timer=setTimeout(flush,Math.min(6000*2**(S.fails-1),300000)); } }
   finally{ S.saving=false; }
 }
 window.addEventListener("beforeunload",e=>{ if(S.pending.size){ flush(); e.preventDefault(); e.returnValue=""; } });
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden"&&S.pending.size){ clearTimeout(S.timer); flush(); } });
 
 async function upload(no,file){
   const r=S.req[no]||(S.req[no]={}); r.files=r.files||[];
