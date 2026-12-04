@@ -73,7 +73,7 @@
       h("p", { class: "eyebrow", text: "Keel" }),
       h("h1", { text: "Keel is part of Concentric membership." }),
       h("p", { class: "deck", text: "Your personal link arrives with your welcome email. If you cannot find it, reply to that email and we will send it again." }),
-      h("a", { class: "btn", href: "/concentric/council/" }, ["About the Council"])
+      h("a", { class: "btn", href: "/concentric/legal/" }, ["Membership terms"])
     ]));
   }
 

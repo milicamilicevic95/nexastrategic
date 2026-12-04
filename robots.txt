@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
-Disallow: /concentric/keel/
+Disallow: /concentric/
 Sitemap: https://nexastrategic.com/sitemap.xml
