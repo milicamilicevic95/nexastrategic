@@ -79,6 +79,12 @@
 
 # Pages retired in the 2026 redesign
 [[redirects]]
+  from = "/know-enough/*"
+  to = "/about/"
+  status = 301
+  force = true
+
+[[redirects]]
   from = "/writing/*"
   to = "/about/#writing"
   status = 301
