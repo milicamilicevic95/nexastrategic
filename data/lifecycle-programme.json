@@ -1,0 +1,18 @@
+{
+  "_howToUpdate": "After each programme review, add a new entry at the end of \"measurements\" (date as YYYY-MM-DD, the review stage, the measured value in days, and a one-sentence summary). Do not delete earlier entries: they form the history. The homepage and the Work page both read this file, and the percentages are calculated automatically. Change \"status\" to \"Complete\" only when the target has been reached and confirmed.",
+  "title": "A transformation in progress.",
+  "description": "A client lifecycle redesign, from signed contract to live delivery.",
+  "unit": "days",
+  "baseline": 57,
+  "target": 16,
+  "status": "In progress",
+  "note": "Updated at each programme review.",
+  "measurements": [
+    {
+      "date": "2026-12-07",
+      "stage": "Six-week check-in",
+      "value": 35,
+      "summary": "The original process took 57 days. Six weeks after the redesigned process was introduced, this was down to 35 days."
+    }
+  ]
+}
