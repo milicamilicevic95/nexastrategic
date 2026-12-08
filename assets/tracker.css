@@ -30,3 +30,6 @@
 .tracker-history th,.tracker-history td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid #e6d6cf}
 .tracker-history th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#7a5450}
 @media (max-width:640px){.tracker-figs{grid-template-columns:1fr}.tracker-fig+.tracker-fig{padding-left:0;border-left:0;border-top:1px solid #e6d6cf}}
+
+.tracker-line{margin:8px 0 14px}
+.tracker-line .tracker-num{font-size:clamp(56px,8vw,96px)}
