@@ -43,7 +43,8 @@ def rows3(items, c1=300, c2=620, s1=48, s2=32, s3=30, head=None, pad=24, accent3
         out.append(f"<div style=\"display:grid;grid-template-columns:{c1}px {c2}px 1fr;gap:32px;align-items:baseline;padding:{pad}px 0;border-top:{bt}{bb}\"><p style=\"font-family:'Gloock', Georgia, serif;font-size:{s1}px;color:#6d0101\">{a}</p><p style=\"font-size:{s2}px;line-height:1.3\">{b}</p><p style=\"font-size:{s3}px;line-height:1.3;color:{c3}\">{c}</p></div>")
     out.append('</div>'); return "\n".join(out)
 def line(t, size=56):
-    return f"<p style=\"font-family:'Gloock', Georgia, serif;font-size:{size}px;line-height:1.1;color:#6d0101;padding-top:16px\">{t}<span style=\"color:#d94c86\">.</span></p>"
+    dot = "" if t.rstrip().endswith(("?","!")) else '<span style="color:#d94c86">.</span>'
+    return f"<p style=\"font-family:'Gloock', Georgia, serif;font-size:{size}px;line-height:1.1;color:#6d0101;padding-top:16px\">{t}{dot}</p>"
 def small(t):
     return f'<p style="font-size:26px;color:#7a5450">{t}</p>'
 def cover(kicker, title, sub, notes, size=150):
