@@ -18,7 +18,7 @@ page=f'''<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>A 
 <link href="https://fonts.googleapis.com/css2?family=Gloock&family=Brygada+1918:ital,wght@1,400;1,500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>{css}</style></head><body>
 <div class="page"><p class="k">Masterclass · Handout</p><h1>A handover that holds<span class="d">.</span></h1>
-<p class="lede">Hand over an outcome, not a task list, and attach three things to it. Fill it in as we go; by the end it’s your handover.</p>
+<p class="lede">Hand over an outcome, not a task list, and attach three things to it. Fill it in after the session, using the example on the back.</p>
 <div class="two">{box("The task that keeps coming back to you","",1)}{box("The person it belongs to","",1)}</div>
 <p class="part">1 · Outcome<i>what has to be true, in a number</i></p>
 <div class="trio">{box("By (date)","",1)}{box("This is true","",1)}{box("Measured by (number)","",1)}</div>
